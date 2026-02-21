@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>StockAI — NSE/BSE Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #07090f;
+  --bg2:     #0c1018;
+  --bg3:     #111620;
+  --bg4:     #161d2b;
+  --border:  #1a2436;
+  --border2: #223044;
+  --accent:  #3b82f6;
+  --accent2: #2563eb;
+  --green:   #22c55e;
+  --green2:  #16a34a;
+  --red:     #ef4444;
+  --red2:    #dc2626;
+  --yellow:  #f59e0b;
+  --text:    #e2e8f0;
+  --text2:   #94a3b8;
+  --text3:   #475569;
+  --mono:    'IBM Plex Mono', monospace;
+  --sans:    'Syne', sans-serif;
+  --r:       8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+header {
+  border-bottom: 1px solid var(--border);
+  background: rgba(7,9,15,0.9);
+  backdrop-filter: blur(20px);
+  position: sticky; top: 0; z-index: 100;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+}
+.logo {
+  display: flex; align-items: center; gap: 12px;
+}
+.logo-mark {
+  width: 32px; height: 32px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 14px; font-weight: 600;
+  color: #fff;
+}
+.logo-text {
+  font-size: 18px; font-weight: 800;
+  letter-spacing: -0.5px;
+}
+.logo-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 0.15em;
+}
+.header-right {
+  display: flex; align-items: center; gap: 16px;
+}
+.status-pill {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 5px 12px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 0.1em;
+}
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--text3);
+}
+.status-dot.live {
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── Model badges ── */
+.model-tags {
+  display: flex; gap: 8px; align-items: center;
+}
+.model-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+}
+.model-tag.finbert { background: rgba(139,92,246,0.15); color: #a78bfa; border: 1px solid rgba(139,92,246,0.25); }
+.model-tag.lstm    { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.25); }
+
+/* ── Main layout ── */
+.page { max-width: 1400px; margin: 0 auto; padding: 32px 24px; }
+
+.grid-layout {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+/* ── Card ── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+.card-header-icon {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.card-header-icon.blue  { background: rgba(59,130,246,0.15); }
+.card-header-icon.purple{ background: rgba(139,92,246,0.15); }
+.card-header-icon.green { background: rgba(34,197,94,0.15); }
+.card-title { font-size: 13px; font-weight: 600; }
+.card-sub   { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.1em; margin-left: auto; }
+.card-body  { padding: 20px; }
+
+/* ── Form ── */
+.field { margin-bottom: 16px; }
+.field:last-child { margin-bottom: 0; }
+.label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 7px;
+}
+.input {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+.input::placeholder { color: var(--text3); font-size: 12px; }
+.input.ticker {
+  font-size: 22px; font-weight: 700;
+  text-align: center; text-transform: uppercase;
+  letter-spacing: 0.15em; color: var(--accent);
+  padding: 12px;
+}
+textarea.input { resize: vertical; min-height: 70px; line-height: 1.5; }
+
+/* Demo chips */
+.chips { display: flex; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
+.chip {
+  background: rgba(59,130,246,0.07);
+  border: 1px solid rgba(59,130,246,0.18);
+  border-radius: 6px; padding: 4px 10px;
+  font-family: var(--mono); font-size: 10px;
+  color: var(--text2); cursor: pointer;
+  transition: all 0.15s; letter-spacing: 0.05em;
+}
+.chip:hover { background: rgba(59,130,246,0.15); border-color: var(--accent); color: var(--accent); }
+
+/* ── OHLCV Table ── */
+.ohlcv-wrapper {
+  overflow-x: auto;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+}
+.ohlcv-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 520px;
+}
+.ohlcv-table th {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  color: var(--text3);
+  text-transform: uppercase;
+  background: var(--bg3);
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.ohlcv-table td {
+  padding: 4px 4px;
+  border-bottom: 1px solid rgba(26,36,54,0.6);
+}
+.ohlcv-table tr:last-child td { border-bottom: none; }
+.ohlcv-table input {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 5px 7px;
+  outline: none;
+  transition: all 0.15s;
+}
+.ohlcv-table input:focus {
+  background: var(--bg4);
+  border-color: var(--accent);
+}
+.ohlcv-table input::placeholder { color: var(--text3); }
+.ohlcv-actions {
+  display: flex; gap: 8px; margin-top: 10px;
+}
+.btn-sm {
+  padding: 6px 12px;
+  border-radius: 6px; border: none;
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.08em; cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-add  { background: rgba(59,130,246,0.12); color: #60a5fa; border: 1px solid rgba(59,130,246,0.2); }
+.btn-add:hover  { background: rgba(59,130,246,0.2); }
+.btn-del  { background: rgba(239,68,68,0.1); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+.btn-del:hover  { background: rgba(239,68,68,0.18); }
+
+/* ── News items ── */
+.news-list { display: flex; flex-direction: column; gap: 10px; }
+.news-item {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px;
+}
+.news-item-top { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.news-item-num { font-family: var(--mono); font-size: 9px; color: var(--text3); letter-spacing: 0.1em; }
+.news-remove { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 18px; line-height: 1; transition: color 0.15s; padding: 0; }
+.news-remove:hover { color: var(--red); }
+.news-item input, .news-item textarea {
+  width: 100%;
+  background: var(--bg4); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text);
+  font-family: var(--sans); font-size: 12px;
+  padding: 8px 10px; outline: none; margin-bottom: 6px;
+  transition: border-color 0.15s;
+}
+.news-item input:last-child, .news-item textarea:last-child { margin-bottom: 0; }
+.news-item input:focus, .news-item textarea:focus { border-color: var(--accent); }
+.news-item textarea { resize: vertical; min-height: 54px; }
+.news-item input::placeholder, .news-item textarea::placeholder { color: var(--text3); font-size: 11px; }
+.add-news {
+  width: 100%; padding: 9px;
+  background: rgba(59,130,246,0.05);
+  border: 1px dashed var(--border2); border-radius: var(--r);
+  color: var(--text3); font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.1em; cursor: pointer; transition: all 0.15s; margin-top: 10px;
+}
+.add-news:hover { background: rgba(59,130,246,0.1); border-color: var(--accent); color: var(--accent); }
+
+/* ── Predict button ── */
+.predict-btn {
+  width: 100%; padding: 14px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+  border: none; border-radius: var(--r);
+  color: #fff; font-family: var(--mono); font-size: 12px;
+  font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase;
+  cursor: pointer; transition: all 0.2s; position: relative;
+  margin-top: 16px;
+}
+.predict-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(59,130,246,0.3); }
+.predict-btn:active { transform: none; }
+.predict-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.predict-btn.loading .lbl { display: none; }
+.predict-btn.loading .spin { display: inline; animation: rotate 0.8s linear infinite; }
+.predict-btn .spin { display: none; }
+@keyframes rotate { to { transform: rotate(360deg); } }
+
+/* ── Right panel states ── */
+.empty-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  min-height: 500px; gap: 12px; color: var(--text3);
+}
+.empty-icon { font-size: 48px; opacity: 0.15; }
+.empty-label { font-family: var(--mono); font-size: 12px; letter-spacing: 0.15em; }
+.empty-hint  { font-size: 12px; color: var(--border2); font-family: var(--mono); }
+
+/* ── Results ── */
+.results { display: flex; flex-direction: column; gap: 16px; }
+
+/* Verdict */
+.verdict {
+  border-radius: 12px; padding: 24px;
+  position: relative; overflow: hidden; border: 1px solid;
+  animation: up 0.4s ease-out;
+}
+@keyframes up { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+.verdict.increase { background: linear-gradient(135deg,rgba(34,197,94,.08),rgba(22,163,74,.04)); border-color: rgba(34,197,94,.25); box-shadow: 0 0 30px rgba(34,197,94,.08); }
+.verdict.decrease { background: linear-gradient(135deg,rgba(239,68,68,.08),rgba(220,38,38,.04)); border-color: rgba(239,68,68,.25); box-shadow: 0 0 30px rgba(239,68,68,.08); }
+.verdict.neutral  { background: linear-gradient(135deg,rgba(245,158,11,.08),rgba(217,119,6,.04)); border-color: rgba(245,158,11,.25); }
+.verdict-bg {
+  position: absolute; right: -8px; top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--mono); font-size: 90px; font-weight: 700;
+  opacity: 0.04; pointer-events: none; white-space: nowrap;
+}
+.verdict-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+.verdict-left .v-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em; color: var(--text3); margin-bottom: 4px; }
+.verdict-left .v-pred { font-family: var(--mono); font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -1px; }
+.verdict.increase .v-pred { color: var(--green); }
+.verdict.decrease .v-pred { color: var(--red); }
+.verdict.neutral  .v-pred { color: var(--yellow); }
+.verdict-right { text-align: right; }
+.v-conf-label { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.12em; margin-bottom: 3px; }
+.v-conf-val { font-family: var(--mono); font-size: 32px; font-weight: 600; color: var(--text); }
+.v-conf-bar { height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; margin-top: 5px; overflow: hidden; }
+.v-conf-fill { height: 100%; border-radius: 2px; transition: width 1.2s ease-out; }
+.increase .v-conf-fill { background: var(--green); }
+.decrease .v-conf-fill { background: var(--red); }
+.neutral  .v-conf-fill { background: var(--yellow); }
+.v-reason {
+  background: rgba(0,0,0,.25);
+  border-left: 3px solid;
+  border-radius: 0 6px 6px 0;
+  padding: 10px 14px;
+  font-size: 13px; color: var(--text2); line-height: 1.6;
+}
+.increase .v-reason { border-color: var(--green); }
+.decrease .v-reason { border-color: var(--red); }
+.neutral  .v-reason { border-color: var(--yellow); }
+
+/* Models used */
+.models-row {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.mu-tag {
+  font-family: var(--mono); font-size: 10px;
+  padding: 4px 10px; border-radius: 5px;
+  letter-spacing: 0.05em;
+}
+.mu-tag.a { background: rgba(139,92,246,.12); color: #a78bfa; border: 1px solid rgba(139,92,246,.2); }
+.mu-tag.b { background: rgba(59,130,246,.12); color: #60a5fa; border: 1px solid rgba(59,130,246,.2); }
+.mu-tag.c { background: rgba(34,197,94,.12); color: #4ade80; border: 1px solid rgba(34,197,94,.2); }
+
+/* Metrics grid */
+.metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; animation: up 0.4s 0.1s ease-out both; }
+.metric { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; }
+.m-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--text3); text-transform: uppercase; margin-bottom: 8px; }
+.m-val { font-family: var(--mono); font-size: 22px; font-weight: 500; line-height: 1; }
+.m-val.pos { color: var(--green); }
+.m-val.neg { color: var(--red); }
+.m-val.neu { color: var(--text); }
+.m-val.warn { color: var(--yellow); }
+.m-sub { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 4px; }
+
+/* Signal bars */
+.sig-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 20px; animation: up 0.4s 0.18s ease-out both; }
+.sec-title { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: var(--text3); text-transform: uppercase; margin-bottom: 16px; }
+.sig-rows { display: flex; flex-direction: column; gap: 10px; }
+.sig-row { display: grid; grid-template-columns: 160px 1fr 70px; align-items: center; gap: 12px; }
+.sig-name { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+.sig-track { height: 6px; background: rgba(255,255,255,.06); border-radius: 3px; position: relative; overflow: hidden; }
+.sig-fill { position: absolute; top:0; height:100%; border-radius: 3px; transition: width 0.9s ease-out; }
+.sig-fill.pos { background: var(--green); left: 50%; }
+.sig-fill.neg { background: var(--red); right: 50%; }
+.sig-val { font-family: var(--mono); font-size: 11px; text-align: right; }
+.sig-val.pos { color: var(--green); }
+.sig-val.neg { color: var(--red); }
+
+/* News table */
+.news-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; animation: up 0.4s 0.26s ease-out both; }
+.news-card-head { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+table.nt { width: 100%; border-collapse: collapse; }
+table.nt th { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--text3); text-transform: uppercase; text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,.2); }
+table.nt td { padding: 10px 16px; font-size: 12px; border-bottom: 1px solid rgba(26,36,54,.5); vertical-align: middle; }
+table.nt tr:last-child td { border-bottom: none; }
+table.nt tr:hover td { background: rgba(255,255,255,.015); }
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 4px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.07em; font-weight: 500; }
+.badge.positive { background: rgba(34,197,94,.12); color: var(--green); }
+.badge.negative { background: rgba(239,68,68,.12); color: var(--red); }
+.badge.neutral  { background: rgba(245,158,11,.12); color: var(--yellow); }
+.news-title-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+.cval { font-family: var(--mono); font-size: 11px; }
+.cval.pos { color: var(--green); }
+.cval.neg { color: var(--red); }
+.cval.neu { color: var(--text3); }
+
+/* proc time */
+.ptime { text-align: center; font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.1em; padding: 4px; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: rgba(239,68,68,.12); border: 1px solid var(--red);
+  border-radius: var(--r); padding: 12px 16px; max-width: 340px;
+  font-family: var(--mono); font-size: 12px; color: var(--red);
+  z-index: 9999; animation: up 0.3s ease-out;
+}
+
+/* ── Disclaimer ── */
+.disclaimer {
+  margin-top: 40px;
+  padding: 14px 20px;
+  background: rgba(245,158,11,.05);
+  border: 1px solid rgba(245,158,11,.15);
+  border-radius: var(--r);
+  font-size: 12px; color: var(--text3); line-height: 1.6;
+}
+.disclaimer strong { color: var(--yellow); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">S</div>
+    <div>
+      <div class="logo-text">StockAI</div>
+      <div class="logo-sub">NSE / BSE PREDICTOR</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="model-tags">
+      <span class="model-tag finbert">FinBERT-India-v1</span>
+      <span class="model-tag lstm">NSE LSTM</span>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">connecting...</span>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <div class="grid-layout">
+
+    <!-- LEFT: Input -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+
+      <!-- Ticker -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-icon blue">🎯</div>
+          <div class="card-title">Stock Symbol</div>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label class="label">NSE / BSE TICKER</label>
+            <input id="ticker" class="input ticker" placeholder="TCS" maxlength="15" spellcheck="false"/>
+            <div class="chips">
+              <span class="chip" onclick="loadDemo('TCS')">TCS.NS</span>
+              <span class="chip" onclick="loadDemo('INFY')">INFY.NS</span>
+              <span class="chip" onclick="loadDemo('RELIANCE')">RELIANCE</span>
+              <span class="chip" onclick="loadDemo('HDFC')">HDFCBANK</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- News -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-icon purple">📰</div>
+          <div class="card-title">News Articles</div>
+          <div class="card-sub">FINBERT-INDIA-V1</div>
+        </div>
+        <div class="card-body">
+          <div class="news-list" id="newsList"></div>
+          <button class="add-news" onclick="addNews()">+ ADD ARTICLE</button>
+        </div>
+      </div>
+
+      <!-- OHLCV -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-icon blue">📈</div>
+          <div class="card-title">OHLCV Data</div>
+          <div class="card-sub">NSE LSTM · MIN 5 DAYS</div>
+        </div>
+        <div class="card-body">
+          <div class="ohlcv-wrapper">
+            <table class="ohlcv-table">
+              <thead>
+                <tr>
+                  <th>DATE</th>
+                  <th>OPEN ₹</th>
+                  <th>HIGH ₹</th>
+                  <th>LOW ₹</th>
+                  <th>CLOSE ₹</th>
+                  <th>VOLUME</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="ohlcvBody"></tbody>
+            </table>
+          </div>
+          <div class="ohlcv-actions">
+            <button class="btn-sm btn-add" onclick="addOhlcvRow()">+ Add Day</button>
+            <button class="btn-sm btn-del" onclick="removeLastRow()">− Remove Last</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Predict -->
+      <button class="predict-btn" id="predictBtn" onclick="runPredict()">
+        <span class="lbl">⟶ RUN PREDICTION</span>
+        <span class="spin">◌</span>
+      </button>
+    </div>
+
+    <!-- RIGHT: Results -->
+    <div id="rightPanel">
+      <div class="empty-state">
+        <div class="empty-icon">◎</div>
+        <div class="empty-label">// AWAITING ANALYSIS</div>
+        <div class="empty-hint">Fill in ticker, news & OHLCV data → Run Prediction</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="disclaimer">
+    <strong>⚠ Disclaimer:</strong> StockAI uses <strong>Vansh180/FinBERT-India-v1</strong> for Indian market news sentiment and <strong>thoutam/nse-lstm-model</strong> for price movement prediction. These are experimental AI models — predictions are <strong>not financial advice</strong>. Never invest based solely on model output. Always conduct your own research.
+  </div>
+</div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const API = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ? 'http://127.0.0.1:8000'
+  : 'YOUR_RAILWAY_BACKEND_URL'; // ← replace after deploying backend
+
+// ── Demo data ───────────────────────────────────────────────────────────────
+const DEMOS = {
+  TCS: {
+    news: [
+      { title: "TCS reports strong Q3 results, beats Street estimates on revenue", content: "Tata Consultancy Services reported better-than-expected revenue growth for Q3, driven by BFSI and North American markets rebounding strongly." },
+      { title: "TCS bags multi-year deal worth $500 million from European bank", content: "TCS announced a major digital transformation contract with a European financial institution, boosting its order book for the next fiscal year." },
+    ],
+    ohlcv: [
+      { date:"2025-01-06", open:3890, high:3950, low:3870, close:3920, volume:3500000 },
+      { date:"2025-01-07", open:3925, high:3990, low:3910, close:3975, volume:4100000 },
+      { date:"2025-01-08", open:3980, high:4020, low:3960, close:4005, volume:3800000 },
+      { date:"2025-01-09", open:4000, high:4060, low:3985, close:4040, volume:4500000 },
+      { date:"2025-01-10", open:4045, high:4100, low:4030, close:4085, volume:5200000 },
+    ],
+  },
+  INFY: {
+    news: [
+      { title: "Infosys cuts FY25 revenue guidance amid global slowdown", content: "Infosys narrowed its revenue growth guidance for the fiscal year, citing macroeconomic headwinds in key markets including the US and Europe." },
+      { title: "Infosys attrition rises as IT sector competition intensifies", content: "Employee attrition at Infosys climbed, raising concerns over talent retention costs and potential impact on margins going forward." },
+    ],
+    ohlcv: [
+      { date:"2025-01-06", open:1760, high:1775, low:1748, close:1755, volume:7200000 },
+      { date:"2025-01-07", open:1752, high:1762, low:1738, close:1742, volume:6800000 },
+      { date:"2025-01-08", open:1740, high:1748, low:1725, close:1730, volume:7500000 },
+      { date:"2025-01-09", open:1728, high:1738, low:1715, close:1720, volume:8100000 },
+      { date:"2025-01-10", open:1718, high:1728, low:1705, close:1710, volume:8800000 },
+    ],
+  },
+  RELIANCE: {
+    news: [
+      { title: "Reliance Jio 5G rollout accelerates across tier-2 cities", content: "Reliance Jio expanded its 5G coverage to over 200 additional cities, strengthening its lead over competition in the Indian telecom market." },
+      { title: "Reliance Retail posts record quarterly revenue driven by festive season", content: "Reliance Retail's revenue hit a record high, buoyed by strong consumer demand during the festive quarter." },
+    ],
+    ohlcv: [
+      { date:"2025-01-06", open:2680, high:2710, low:2665, close:2700, volume:8500000 },
+      { date:"2025-01-07", open:2705, high:2735, low:2690, close:2725, volume:9200000 },
+      { date:"2025-01-08", open:2730, high:2760, low:2715, close:2750, volume:8800000 },
+      { date:"2025-01-09", open:2755, high:2785, low:2740, close:2775, volume:9700000 },
+      { date:"2025-01-10", open:2780, high:2810, low:2765, close:2800, volume:10200000 },
+    ],
+  },
+  HDFC: {
+    news: [
+      { title: "HDFC Bank Q3 NIM under pressure as deposit costs rise", content: "HDFC Bank's net interest margin faced pressure as rising deposit costs squeezed the spread between lending and borrowing rates." },
+      { title: "HDFC Bank to raise ₹5,000 crore via QIP to boost capital ratios", content: "The private sector lender announced plans to raise capital through a qualified institutional placement to strengthen its capital adequacy ratio." },
+    ],
+    ohlcv: [
+      { date:"2025-01-06", open:1710, high:1725, low:1698, close:1715, volume:11000000 },
+      { date:"2025-01-07", open:1712, high:1720, low:1700, close:1705, volume:10500000 },
+      { date:"2025-01-08", open:1703, high:1715, low:1692, close:1698, volume:11500000 },
+      { date:"2025-01-09", open:1696, high:1705, low:1685, close:1690, volume:12000000 },
+      { date:"2025-01-10", open:1688, high:1698, low:1678, close:1682, volume:12800000 },
+    ],
+  },
+};
+
+function loadDemo(ticker) {
+  document.getElementById('ticker').value = ticker;
+  const d = DEMOS[ticker];
+
+  // News
+  document.getElementById('newsList').innerHTML = '';
+  newsCount = 0;
+  d.news.forEach(n => addNews(n.title, n.content));
+
+  // OHLCV
+  document.getElementById('ohlcvBody').innerHTML = '';
+  d.ohlcv.forEach(r => addOhlcvRow(r));
+}
+
+// ── News ──────────────────────────────────────────────────────────────────
+let newsCount = 0;
+function addNews(title='', content='') {
+  newsCount++;
+  const id = `ni-${newsCount}`;
+  const el = document.createElement('div');
+  el.className = 'news-item'; el.id = id;
+  el.innerHTML = `
+    <div class="news-item-top">
+      <span class="news-item-num">ARTICLE ${String(newsCount).padStart(2,'0')}</span>
+      <button class="news-remove" onclick="document.getElementById('${id}').remove()">×</button>
+    </div>
+    <input type="text" placeholder="Headline (e.g. TCS beats Q3 earnings estimates)" value="${title.replace(/"/g,'&quot;')}" data-role="title"/>
+    <textarea placeholder="Article body / summary (optional)" data-role="content">${content}</textarea>`;
+  document.getElementById('newsList').appendChild(el);
+}
+
+// ── OHLCV rows ────────────────────────────────────────────────────────────
+function addOhlcvRow(data={}) {
+  const tr = document.createElement('tr');
+  const today = new Date();
+  const rows = document.getElementById('ohlcvBody').querySelectorAll('tr');
+  const d = data.date || (() => {
+    const dt = new Date(today); dt.setDate(dt.getDate() - (5 - rows.length));
+    return dt.toISOString().split('T')[0];
+  })();
+  tr.innerHTML = `
+    <td><input type="text" placeholder="YYYY-MM-DD" value="${data.date||d}"/></td>
+    <td><input type="number" placeholder="0.00" step="0.01" value="${data.open||''}"/></td>
+    <td><input type="number" placeholder="0.00" step="0.01" value="${data.high||''}"/></td>
+    <td><input type="number" placeholder="0.00" step="0.01" value="${data.low||''}"/></td>
+    <td><input type="number" placeholder="0.00" step="0.01" value="${data.close||''}"/></td>
+    <td><input type="number" placeholder="0" step="1" value="${data.volume||''}"/></td>
+    <td><button class="btn-sm btn-del" style="padding:4px 8px" onclick="this.closest('tr').remove()">×</button></td>`;
+  document.getElementById('ohlcvBody').appendChild(tr);
+}
+function removeLastRow() {
+  const rows = document.getElementById('ohlcvBody').querySelectorAll('tr');
+  if (rows.length > 0) rows[rows.length-1].remove();
+}
+
+// ── Predict ────────────────────────────────────────────────────────────────
+async function runPredict() {
+  const ticker = document.getElementById('ticker').value.trim().toUpperCase();
+  if (!ticker) { toast('Enter a ticker symbol.'); return; }
+
+  const newsItems = [...document.querySelectorAll('.news-item')];
+  const news = newsItems.map(el => ({
+    title:   el.querySelector('[data-role="title"]').value.trim(),
+    content: el.querySelector('[data-role="content"]').value.trim(),
+  })).filter(n => n.title);
+  if (!news.length) { toast('Add at least one news headline.'); return; }
+
+  const ohlcvRows = [...document.getElementById('ohlcvBody').querySelectorAll('tr')];
+  if (ohlcvRows.length < 5) { toast('The NSE LSTM model needs at least 5 days of OHLCV data.'); return; }
+
+  const ohlcv = ohlcvRows.map(tr => {
+    const ins = tr.querySelectorAll('input');
+    return {
+      date:   ins[0].value.trim(),
+      open:   parseFloat(ins[1].value),
+      high:   parseFloat(ins[2].value),
+      low:    parseFloat(ins[3].value),
+      close:  parseFloat(ins[4].value),
+      volume: parseFloat(ins[5].value),
+    };
+  }).filter(r => !isNaN(r.open) && !isNaN(r.close));
+
+  if (ohlcv.length < 5) { toast('Fill in at least 5 complete OHLCV rows.'); return; }
+
+  setLoading(true);
+  try {
+    const res = await fetch(`${API}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker, news, ohlcv }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(()=>({detail:'Unknown error'}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    renderResults(await res.json());
+  } catch(e) {
+    toast(`Error: ${e.message}`);
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+function renderResults(d) {
+  const pred = d.prediction.toLowerCase();
+  const confPct = Math.round(d.confidence * 100);
+  const arrow = pred==='increase' ? '↑' : pred==='decrease' ? '↓' : '→';
+  const pfx = v => v > 0 ? `+${v}` : `${v}`;
+  const sc  = v => v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : 'neu';
+
+  const sigs = d.signal_breakdown;
+  const sigRows = [
+    ['FinBERT-India-v1', sigs.finbert_india_contribution],
+    ['NSE LSTM Model',   sigs.nse_lstm_contribution],
+    ['Technical (RSI+Trend)', sigs.technical_contribution],
+  ];
+  const maxAbs = Math.max(...sigRows.map(r=>Math.abs(r[1])), 0.001);
+
+  const sigHTML = sigRows.map(([name, val]) => {
+    const pos = val >= 0;
+    const pct = Math.round(Math.abs(val)/maxAbs*50);
+    return `<div class="sig-row">
+      <span class="sig-name">${name}</span>
+      <div class="sig-track"><div class="sig-fill ${pos?'pos':'neg'}" style="width:${pct}%"></div></div>
+      <span class="sig-val ${pos?'pos':'neg'}">${val >= 0?'+':''}${val.toFixed(4)}</span>
+    </div>`;
+  }).join('');
+
+  const rsiClass = d.rsi < 35 ? 'pos' : d.rsi > 65 ? 'warn' : 'neu';
+  const lstmClass = d.lstm_signal > 0.05 ? 'pos' : d.lstm_signal < -0.05 ? 'neg' : 'neu';
+
+  const muColors = ['a','b','c'];
+  const muHTML = d.models_used.map((m,i) =>
+    `<span class="mu-tag ${muColors[i]||'c'}">⬡ ${m}</span>`).join('');
+
+  const newsHTML = d.news_sentiments.map(n => `
+    <tr>
+      <td class="news-title-cell" title="${n.title}">${n.title}</td>
+      <td><span class="badge ${n.label}">${n.label==='positive'?'▲':n.label==='negative'?'▼':'●'} ${n.label}</span></td>
+      <td><span class="cval ${sc(n.compound)}">${n.compound>=0?'+':''}${n.compound.toFixed(3)}</span></td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--text2)">${Math.round(n.score*100)}%</td>
+    </tr>`).join('');
+
+  document.getElementById('rightPanel').innerHTML = `
+    <div class="results">
+      <!-- Verdict -->
+      <div class="verdict ${pred}">
+        <div class="verdict-bg">${d.prediction}</div>
+        <div class="models-row">${muHTML}</div>
+        <div class="verdict-row">
+          <div class="verdict-left">
+            <div class="v-label">${d.ticker} // PREDICTION</div>
+            <div class="v-pred">${d.prediction} <span style="font-size:32px">${arrow}</span></div>
+          </div>
+          <div class="verdict-right">
+            <div class="v-conf-label">CONFIDENCE</div>
+            <div class="v-conf-val">${confPct}%</div>
+            <div class="v-conf-bar"><div class="v-conf-fill" style="width:${confPct}%"></div></div>
+          </div>
+        </div>
+        <div class="v-reason">${d.reasoning}</div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="metrics">
+        <div class="metric">
+          <div class="m-label">SENTIMENT</div>
+          <div class="m-val ${sc(d.sentiment_score)}">${pfx(d.sentiment_score.toFixed(3))}</div>
+          <div class="m-sub">FinBERT-India avg</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">LSTM SIGNAL</div>
+          <div class="m-val ${lstmClass}">${pfx(d.lstm_signal.toFixed(3))}</div>
+          <div class="m-sub">NSE LSTM output</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">RSI (14)</div>
+          <div class="m-val ${rsiClass}">${d.rsi}</div>
+          <div class="m-sub">${d.rsi<35?'oversold':d.rsi>65?'overbought':'neutral'}</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">VOLATILITY</div>
+          <div class="m-val ${d.volatility>3?'warn':'neu'}">${d.volatility}%</div>
+          <div class="m-sub">${d.volatility>3?'elevated':'normal'}</div>
+        </div>
+      </div>
+
+      <!-- Signal Breakdown -->
+      <div class="sig-card">
+        <div class="sec-title">// SIGNAL BREAKDOWN — MODEL CONTRIBUTIONS</div>
+        <div class="sig-rows">${sigHTML}</div>
+        <div style="margin-top:14px; font-family:var(--mono); font-size:10px; color:var(--text3)">
+          Combined score: <span style="color:var(--text)">${sigs.combined_score >= 0 ? '+':''}${sigs.combined_score}</span>
+          &nbsp;·&nbsp; Signal agreement: <span style="color:var(--text)">${sigs.signal_agreement_pct}%</span>
+        </div>
+      </div>
+
+      <!-- News results -->
+      <div class="news-card">
+        <div class="news-card-head">
+          <div class="sec-title" style="margin:0">// FINBERT-INDIA SENTIMENT ANALYSIS</div>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text3)">${d.news_sentiments.length} article${d.news_sentiments.length!==1?'s':''}</span>
+        </div>
+        <table class="nt">
+          <thead><tr><th>HEADLINE</th><th>SENTIMENT</th><th>COMPOUND</th><th>SCORE</th></tr></thead>
+          <tbody>${newsHTML}</tbody>
+        </table>
+      </div>
+
+      <div class="ptime">processed in ${d.processing_ms}ms · models: FinBERT-India-v1 + NSE LSTM</div>
+    </div>`;
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+function setLoading(on) {
+  const btn = document.getElementById('predictBtn');
+  btn.disabled = on; btn.classList.toggle('loading', on);
+}
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t = document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(), 4500);
+}
+
+// ── Backend status poll ──────────────────────────────────────────────────────
+(function poll() {
+  fetch(`${API}/health`)
+    .then(r => {
+      if (r.ok) {
+        document.getElementById('statusDot').classList.add('live');
+        document.getElementById('statusText').textContent = 'backend ready';
+      } else throw new Error();
+    })
+    .catch(() => setTimeout(poll, 3000));
+})();
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+addNews();
+for (let i = 0; i < 5; i++) addOhlcvRow();
+</script>
+</body>
+</html>
